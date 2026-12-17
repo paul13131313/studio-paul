@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Somewhere Live Camera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#noise{position:fixed;inset:0;width:100%;height:100%;opacity:.12;pointer-events:none}
+#stage{position:fixed;inset:0;opacity:0;transition:opacity 1.2s}
+#stage.on{opacity:1}
+#stage iframe{position:absolute;top:50%;left:50%;width:177.78vh;height:100vh;min-width:100vw;min-height:56.25vw;transform:translate(-50%,-50%);border:0;pointer-events:none}
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;transition:opacity .6s}
+#home.hide{opacity:0;pointer-events:none}
+h1{margin:0;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:clamp(40px,7vw,88px);line-height:1}
+#go{width:140px;height:140px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:transparent;font-size:15px;letter-spacing:.3em;padding-left:.3em;transition:background .3s,color .3s}
+#go:hover,#go:focus-visible{background:#fff;color:#000;outline:none}
+#status{position:fixed;top:50%;left:0;right:0;text-align:center;transform:translateY(-50%);font-size:13px;letter-spacing:.4em;opacity:0;transition:opacity .4s}
+#status.on{opacity:.8}
+#label{position:fixed;left:clamp(16px,4vw,48px);bottom:clamp(16px,4vw,44px);opacity:0;transition:opacity 1s;text-shadow:0 1px 12px rgba(0,0,0,.8)}
+#label.on{opacity:1}
+#name{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:clamp(28px,4vw,48px);line-height:1.1}
+#meta{margin-top:8px;font-size:12px;letter-spacing:.25em;opacity:.8}
+#live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5322d;margin-right:8px;vertical-align:1px;animation:b 1.6s infinite}
+@keyframes b{50%{opacity:.25}}
+#ctrl{position:fixed;right:clamp(16px,4vw,48px);bottom:clamp(16px,4vw,44px);display:flex;gap:10px;opacity:0;transition:opacity 1s}
+#ctrl.on{opacity:1}
+#ctrl button{height:44px;padding:0 18px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);font-size:12px;letter-spacing:.2em;backdrop-filter:blur(6px)}
+#ctrl button:hover{background:#fff;color:#000}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="noise"></canvas>
+<div id="stage"><div id="player"></div></div>
+<div id="home">
+  <h1>Somewhere Live Camera</h1>
+  <button id="go">接続</button>
+</div>
+<div id="status">CONNECTING</div>
+<div id="label"><div id="name"></div><div id="meta"><span id="live"></span><span id="where"></span></div></div>
+<div id="ctrl"><button id="snd">音を出す</button><button id="next">ほかの場所へ</button></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+const C=[
+["Namib Waterhole","ME0dPuBtzug","NAMIBIA","Africa/Windhoek"],
+["NamibiaCam Desert","ydYDqZQpim8","NAMIBIA","Africa/Windhoek"],
+["SpaceX Starbase","tS2PHJmvJzo","USA","America/Chicago"],
+["Tembe Elephant Park","zqc0Z2oWmo8","SOUTH AFRICA","Africa/Johannesburg"],
+["Africam Safari Live","qpukdDslCjk","SOUTH AFRICA","Africa/Johannesburg"],
+["Chengdu Panda Base","9LvjI3NelAU","CHINA","Asia/Shanghai"],
+["Kabukicho","gFRtAAmiFbE","JAPAN","Asia/Tokyo"],
+["Venice Grand Canal","7fhy-Eu8AFs","ITALY","Europe/Rome"],
+["Lapland Aurora Cam","bOEvPL206Hc","FINLAND","Europe/Helsinki"],
+["Monterey Bay Jellyfish","NUnJc82ptd4","USA","America/Los_Angeles"],
+["Swiss Alps Panorama","enYFXf8u7Lc","SWITZERLAND","Europe/Zurich"],
+["Grimentz","iCxfe27HpaY","SWITZERLAND","Europe/Zurich"],
+["Kilauea Volcano Watch","FVdmnpJ2kM0","HAWAII, USA","Pacific/Honolulu"],
+["Kilauea Cam A","iws3rh5vLAQ","HAWAII, USA","Pacific/Honolulu"],
+["ol Donyo Lodge","XsOU8JnEpNM","KENYA","Africa/Nairobi"],
+["Osaka Dotonbori","bzn2QWfOLFY","JAPAN","Asia/Tokyo"],
+["Osaka Dotonbori","AFlBqWizglo","JAPAN","Asia/Tokyo"],
+["Osaka Shinsaibashi","YZMZSqz9fx8","JAPAN","Asia/Tokyo"],
+["Times Square","rnXIjl_Rzy4","USA","America/New_York"],
+["Abbey Road","M3EYAY2MftI","UK","Europe/London"],
+["Venice Grand Canal","lFQ_BvxIcnI","ITALY","Europe/Rome"],
+["Prague","IFnbDmgP69Q","CZECH REPUBLIC","Europe/Prague"],
+["Amsterdam Singel Canal","ZnOoxCd7BGU","NETHERLANDS","Europe/Amsterdam"],
+["Dubrovnik Stradun","TkIsMGMk8V8","CROATIA","Europe/Zagreb"],
+["Kyoto Nishiki Market","wuC8wRvXock","JAPAN","Asia/Tokyo"],
+["Paris Eiffel Tower","OzYp4NRZlwQ","FRANCE","Europe/Paris"],
+["Lisbon","VbDwJxGlZ5k","PORTUGAL","Europe/Lisbon"],
+["Stockholm Skyline","agY6ZaM1G_o","SWEDEN","Europe/Stockholm"],
+["Bangkok Sukhumvit","UemFRPrl1hk","THAILAND","Asia/Bangkok"],
+["Niagara Falls","cf4YkyGk6Tk","CANADA","America/New_York"],
+["Geirangerfjord","S4aJlRY39fo","NORWAY","Europe/Oslo"],
+["Sweden Now","Ldl6olpY64s","SWEDEN","Europe/Stockholm"],
+["Kilauea West Crater","tk0tfYDxrUA","HAWAII, USA","Pacific/Honolulu"],
+["Kilauea South Crater","gXKuUyKt8mc","HAWAII, USA","Pacific/Honolulu"],
+["Iceland Volcano Watch","4B-xBkUX4jM","ICELAND","Atlantic/Reykjavik"],
+["Sakurajima","uCbr0YLxsac","JAPAN","Asia/Tokyo"],
+["Mount Etna","EGk3Mr0OshE","ITALY","Europe/Rome"],
+["Etna East Panorama","pO2zFFeqiMo","ITALY","Europe/Rome"],
+["Etna South Sapienza","ThX2Znx9zZY","ITALY","Europe/Rome"],
+["Popocatépetl","-l4Vu6gdGZ4","MEXICO","America/Mexico_City"],
+["Mount Merapi","qPBKLNe5-Jc","INDONESIA","Asia/Jakarta"],
+["Mount Aso","aVGYOlIzV0A","JAPAN","Asia/Tokyo"],
+["Old Faithful, Yellowstone","BWnloy8r0qU","USA","America/Denver"],
+["Kanlaon Volcano","JVLVCSfQLYQ","PHILIPPINES","Asia/Manila"],
+["Tehachapi Loop","pCpkspPc-n0","USA","America/Los_Angeles"],
+["La Grange Train Cam","9SLt3AT0rXk","USA","America/New_York"],
+["Seaton Tramway","d41DPPsnHaY","UK","Europe/London"],
+["York Railway","vByZX49lCic","UK","Europe/London"],
+["Hannover Railway","D8OX81BWMpU","GERMANY","Europe/Berlin"],
+["Tohoku Shinkansen","rsbGgSQi4bg","JAPAN","Asia/Tokyo"],
+["Shinkansen","sgrAfWdVa0E","JAPAN","Asia/Tokyo"],
+["Flagstaff Train Cam","7xdHH9KMSVk","USA","America/Phoenix"],
+["Ashland Train Cam","wgkdREYOfw0","USA","America/New_York"],
+["Norway Cab View","tAWFO8_O_7M","NORWAY","Europe/Oslo"],
+["RailCam Netherlands","TcJvbahPke8","NETHERLANDS","Europe/Amsterdam"],
+["Lynton Railway","ZB45BTgSUAk","UK","Europe/London"]
+];
+const $=id=>document.getElementById(id);
+let bag=[],cam=null,player=null,ready=false,pending=false,timer=null,tries=0,muted=true,clock=null;
+
+function pick(){
+  if(!bag.length){bag=C.map((_,i)=>i).sort(()=>Math.random()-.5);if(cam&&bag[0]===C.indexOf(cam))bag.push(bag.shift());}
+  return C[bag.shift()];
+}
+function show(id,on){$(id).classList.toggle('on',on)}
+function connect(){
+  if(!ready){pending=true;show('status',true);return}
+  if(tries>=C.length){$('status').textContent='NO SIGNAL';show('status',true);return}
+  tries++;
+  cam=pick();
+  show('stage',false);show('label',false);show('ctrl',false);
+  $('status').textContent='CONNECTING';show('status',true);
+  clearTimeout(timer);
+  timer=setTimeout(connect,15000);
+  if(player)player.loadVideoById(cam[1]);
+  else player=new YT.Player('player',{videoId:cam[1],playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1},
+    events:{onReady:e=>{e.target.mute();e.target.playVideo()},onStateChange:state,onError:()=>{clearTimeout(timer);connect()}}});
+}
+function state(e){
+  if(e.data!==1)return;
+  const d=player.getDuration();
+  if(d>0&&d<86400){clearTimeout(timer);connect();return}
+  clearTimeout(timer);tries=0;
+  show('status',false);show('stage',true);
+  $('name').textContent=cam[0];
+  tick();clearInterval(clock);clock=setInterval(tick,1000);
+  show('label',true);show('ctrl',true);
+  if(!muted)player.unMute();
+}
+function tick(){
+  const t=new Intl.DateTimeFormat('ja-JP',{timeZone:cam[3],hour:'2-digit',minute:'2-digit'}).format(new Date());
+  $('where').textContent=cam[2]+'　'+t;
+}
+window.onYouTubeIframeAPIReady=()=>{ready=true;if(pending)connect()};
+$('go').onclick=()=>{$('home').classList.add('hide');tries=0;connect()};
+$('next').onclick=()=>{tries=0;connect()};
+$('snd').onclick=()=>{muted=!muted;if(player)muted?player.mute():player.unMute();$('snd').textContent=muted?'音を出す':'音を消す'};
+
+const cv=$('noise'),cx=cv.getContext('2d');
+function noise(){
+  const w=cv.width=innerWidth/3|0,h=cv.height=innerHeight/3|0,img=cx.createImageData(w,h),d=img.data;
+  for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}
+  cx.putImageData(img,0,0);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setTimeout(()=>requestAnimationFrame(noise),80);
+}
+noise();
+}
+</script>
+</body>
+</html>
