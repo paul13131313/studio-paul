@@ -33,6 +33,10 @@ h1{margin:0;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight
 #go:hover,#go:focus-visible{background:#fff;color:#000;outline:none}
 #status{position:fixed;top:50%;left:0;right:0;text-align:center;transform:translateY(-50%);font-size:13px;letter-spacing:.4em;opacity:0;transition:opacity .4s}
 #status.on{opacity:.8}
+#status{pointer-events:none}
+#stage.tap{opacity:1}
+#stage.tap iframe{pointer-events:auto;transform:translate(-50%,-50%)}
+#status.tapmsg{top:auto;bottom:18%;transform:none}
 #label{position:fixed;left:clamp(16px,4vw,48px);bottom:clamp(16px,4vw,44px);opacity:0;transition:opacity 1s;text-shadow:0 1px 12px rgba(0,0,0,.8)}
 #label.on{opacity:1}
 #name{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:clamp(28px,4vw,48px);line-height:1.1}
@@ -43,6 +47,7 @@ h1{margin:0;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight
 #ctrl.on{opacity:1}
 #ctrl button{height:44px;padding:0 18px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);font-size:12px;letter-spacing:.2em;backdrop-filter:blur(6px)}
 #ctrl button:hover{background:#fff;color:#000}
+@media (max-width:640px){#label{bottom:96px;right:16px}#ctrl{left:16px;right:16px}#ctrl button{flex:1;padding:0 8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -119,7 +124,7 @@ const C=[
 ["Lynton Railway","ZB45BTgSUAk","UK","Europe/London"]
 ];
 const $=id=>document.getElementById(id);
-let bag=[],cam=null,player=null,ready=false,pending=false,timer=null,tries=0,muted=true,clock=null;
+let bag=[],cam=null,player=null,ready=false,pending=false,timer=null,stall=null,tries=0,muted=true,clock=null;
 
 function pick(){
   if(!bag.length){bag=C.map((_,i)=>i).sort(()=>Math.random()-.5);if(cam&&bag[0]===C.indexOf(cam))bag.push(bag.shift());}
@@ -133,19 +138,29 @@ function connect(){
   cam=pick();
   show('stage',false);show('label',false);show('ctrl',false);
   $('status').textContent='CONNECTING';show('status',true);
-  clearTimeout(timer);
+  clearTimeout(timer);clearTimeout(stall);$('stage').classList.remove('tap');$('status').classList.remove('tapmsg');
   timer=setTimeout(connect,20000);
+  stall=setTimeout(askTap,6000);
   if(player){player.loadVideoById(cam[1]);player.mute();player.playVideo()}
   else player=new YT.Player('player',{videoId:cam[1],playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1},
     events:{onReady:e=>{e.target.mute();e.target.playVideo()},onStateChange:state,onError:()=>{clearTimeout(timer);connect()}}});
 }
+function askTap(){
+  // スマホの省電力モードなどで自動再生が止められたとき：映像を見せて、直接タップしてもらう
+  const s=player&&player.getPlayerState?player.getPlayerState():-1;
+  if(s===1||s===3)return;
+  clearTimeout(timer);
+  $('stage').classList.add('tap');
+  $('status').textContent='TAP TO CONNECT';$('status').classList.add('tapmsg');show('status',true);
+}
 function state(e){
   if(e.data===-1||e.data===5){e.target.playVideo();return}
-  if(e.data===3){clearTimeout(timer);timer=setTimeout(connect,20000);return}
+  if(e.data===3){clearTimeout(stall);clearTimeout(timer);timer=setTimeout(connect,20000);return}
   if(e.data!==1)return;
   const v=player.getVideoData?player.getVideoData():{};
   if(v.isLive===false){clearTimeout(timer);connect();return}
-  clearTimeout(timer);tries=0;
+  clearTimeout(timer);clearTimeout(stall);tries=0;
+  $('stage').classList.remove('tap');$('status').classList.remove('tapmsg');
   show('status',false);show('stage',true);
   $('name').textContent=cam[0];
   tick();clearInterval(clock);clock=setInterval(tick,1000);
