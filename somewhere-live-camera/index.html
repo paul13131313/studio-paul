@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #noise{position:fixed;inset:0;width:100%;height:100%;opacity:.12;pointer-events:none}
 #stage{position:fixed;inset:0;opacity:0;transition:opacity 1.2s}
 #stage.on{opacity:1}
-#stage iframe{position:absolute;top:50%;left:50%;width:177.78vh;height:100vh;min-width:100vw;min-height:56.25vw;transform:translate(-50%,-50%);border:0;pointer-events:none}
+#stage iframe{position:absolute;top:50%;left:50%;width:177.78vh;height:100vh;min-width:100vw;min-height:56.25vw;transform:translate(-50%,-50%) scale(1.25);border:0;pointer-events:none}
 #home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;transition:opacity .6s}
 #home.hide{opacity:0;pointer-events:none}
 h1{margin:0;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:clamp(40px,7vw,88px);line-height:1}
@@ -122,13 +122,14 @@ function connect(){
   show('stage',false);show('label',false);show('ctrl',false);
   $('status').textContent='CONNECTING';show('status',true);
   clearTimeout(timer);
-  timer=setTimeout(connect,15000);
+  timer=setTimeout(connect,20000);
   if(player){player.loadVideoById(cam[1]);player.mute();player.playVideo()}
   else player=new YT.Player('player',{videoId:cam[1],playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1},
     events:{onReady:e=>{e.target.mute();e.target.playVideo()},onStateChange:state,onError:()=>{clearTimeout(timer);connect()}}});
 }
 function state(e){
   if(e.data===-1||e.data===5){e.target.playVideo();return}
+  if(e.data===3){clearTimeout(timer);timer=setTimeout(connect,20000);return}
   if(e.data!==1)return;
   const v=player.getVideoData?player.getVideoData():{};
   if(v.isLive===false){clearTimeout(timer);connect();return}
